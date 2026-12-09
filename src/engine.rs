@@ -1,7 +1,6 @@
 //! The top-level rule set: rules (in priority order) + candidate index + hot-reload via `ArcSwap`.
 
 use crate::{ast::*, eval::*, facts::*, index::*};
-use agave_transaction_view::transaction_data::TransactionData;
 use agave_transaction_view::transaction_view::SanitizedTransactionView;
 use arc_swap::ArcSwap;
 use std::sync::Arc;
@@ -46,7 +45,7 @@ impl RuleSet {
 
     /// Match against a sanitized transaction view + optional ALT cache, returning the first
     /// matching rule's position. Returns `Deferred` if any account is unresolved (policy A).
-    pub fn match_view<D: TransactionData>(
+    pub fn match_view<D: AsRef<[u8]>>(
         &self,
         view: &SanitizedTransactionView<D>,
         alt: Option<&dyn AltLookup>,
@@ -73,7 +72,7 @@ impl RuleSet {
     /// First match by brute force over all enabled rules in order, ignoring the index.
     /// Used by partial-ALT policy (B) and as the property-test oracle. Never returns `Deferred`
     /// (it evaluates even when accounts are unresolved, per `on_unknown`).
-    pub fn match_view_scan<D: TransactionData>(
+    pub fn match_view_scan<D: AsRef<[u8]>>(
         &self,
         view: &SanitizedTransactionView<D>,
         alt: Option<&dyn AltLookup>,
