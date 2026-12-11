@@ -6,7 +6,6 @@
 
 use crate::budget::{self, Fees};
 use crate::value::TxVer;
-use agave_transaction_view::transaction_data::TransactionData;
 use agave_transaction_view::transaction_version::TransactionVersion;
 use agave_transaction_view::transaction_view::SanitizedTransactionView;
 use rustc_hash::FxHashMap;
@@ -86,7 +85,7 @@ impl FromIterator<(Pubkey, Vec<Pubkey>)> for AccountLookupTableCache {
 
 /// Borrowing facts over a sanitized transaction view + optional ALT cache. Cheap to construct
 /// (precomputes only scalars); all account/key lookups are computed on demand.
-pub struct ViewFacts<'a, D: TransactionData> {
+pub struct ViewFacts<'a, D: AsRef<[u8]>> {
     view: &'a SanitizedTransactionView<D>,
     alt: Option<&'a dyn AltLookup>,
     nrs: usize,
@@ -100,7 +99,7 @@ pub struct ViewFacts<'a, D: TransactionData> {
     fees: Fees,
 }
 
-impl<'a, D: TransactionData> ViewFacts<'a, D> {
+impl<'a, D: AsRef<[u8]>> ViewFacts<'a, D> {
     pub fn new(view: &'a SanitizedTransactionView<D>, alt: Option<&'a dyn AltLookup>) -> Self {
         let nrs = view.num_required_signatures() as usize;
         let nrss = view.num_readonly_signed_static_accounts() as usize;
@@ -242,14 +241,14 @@ impl<'a, D: TransactionData> ViewFacts<'a, D> {
 }
 
 /// A single instruction's view: its raw data plus account resolution through the parent facts.
-pub struct IxView<'a, 'f, D: TransactionData> {
+pub struct IxView<'a, 'f, D: AsRef<[u8]>> {
     facts: &'f ViewFacts<'a, D>,
     program_id_index: u8,
     accounts: &'f [u8],
     data: &'f [u8],
 }
 
-impl<D: TransactionData> IxView<'_, '_, D> {
+impl<D: AsRef<[u8]>> IxView<'_, '_, D> {
     pub fn program_id(&self) -> MaybeKey {
         self.facts.account(self.program_id_index as usize)
     }
@@ -284,7 +283,7 @@ fn resolve_lookup(alt: Option<&dyn AltLookup>, table: &Pubkey, idx: u8) -> Maybe
 
 /// Resolve a global account index into a `MaybeKey`, in Solana canonical order:
 /// `[ static keys ] ++ [ ALT writable ] ++ [ ALT readonly ]`.
-fn resolve_index<D: TransactionData>(
+fn resolve_index<D: AsRef<[u8]>>(
     view: &SanitizedTransactionView<D>,
     alt: Option<&dyn AltLookup>,
     total_static: usize,
