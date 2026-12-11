@@ -1,7 +1,6 @@
 //! Candidate index: an inverted index over "necessary atoms" to avoid scanning every rule.
 
 use crate::{ast::*, facts::*};
-use agave_transaction_view::transaction_data::TransactionData;
 // FxHash: keys are tx-derived (not adversary-chosen) and a collision only costs a redundant
 // eval, so trade SipHash's DoS-resistance for speed.
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -178,7 +177,7 @@ impl CandidateIndex {
     }
 
     /// Candidate rule positions for a tx (Full-ALT path).
-    pub fn candidates<D: TransactionData>(&self, tx: &ViewFacts<D>) -> FxHashSet<usize> {
+    pub fn candidates<D: AsRef<[u8]>>(&self, tx: &ViewFacts<D>) -> FxHashSet<usize> {
         let mut out: FxHashSet<usize> = self.always.iter().copied().collect();
         for key in present_keys(tx) {
             if let Some(ids) = self.map.get(&key) {
@@ -190,7 +189,7 @@ impl CandidateIndex {
 }
 
 /// All trigger keys the tx exhibits. Skips Unresolved keys (cannot probe an unknown key).
-pub fn present_keys<D: TransactionData>(tx: &ViewFacts<D>) -> Vec<TrigKey> {
+pub fn present_keys<D: AsRef<[u8]>>(tx: &ViewFacts<D>) -> Vec<TrigKey> {
     let mut v = Vec::new();
     for i in 0..tx.num_signers() {
         if let MaybeKey::Known(p) = tx.account(i) {

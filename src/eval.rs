@@ -1,7 +1,6 @@
 //! Evaluation: predicates against a `ViewFacts` using three-valued logic.
 
 use crate::{ast::*, facts::*, tri::*, value::*};
-use agave_transaction_view::transaction_data::TransactionData;
 use solana_pubkey::Pubkey;
 
 fn cmp_i128(lhs: i128, op: Cmp, rhs: i128) -> bool {
@@ -73,7 +72,7 @@ pub fn eval_slice(data: &[u8], offset: usize, kind: SliceKind, op: Cmp, val: &Sl
 
 /// Membership over the tx's full account list, restricted to slots matching `want`.
 /// Known match -> True; else any Unresolved candidate -> Unknown; else False.
-fn account_membership<D: TransactionData>(
+fn account_membership<D: AsRef<[u8]>>(
     tx: &ViewFacts<D>,
     target: &Pubkey,
     want: impl Fn(usize) -> bool,
@@ -96,7 +95,7 @@ fn account_membership<D: TransactionData>(
     }
 }
 
-pub fn eval_pred<D: TransactionData>(p: &Pred, tx: &ViewFacts<D>) -> Tri {
+pub fn eval_pred<D: AsRef<[u8]>>(p: &Pred, tx: &ViewFacts<D>) -> Tri {
     use Pred::*;
     match p {
         And(v) => and3(v.iter().map(|c| eval_pred(c, tx))),
@@ -134,7 +133,7 @@ pub fn eval_pred<D: TransactionData>(p: &Pred, tx: &ViewFacts<D>) -> Tri {
     }
 }
 
-pub fn eval_ix<D: TransactionData>(p: &IxPred, ix: &IxView<'_, '_, D>) -> Tri {
+pub fn eval_ix<D: AsRef<[u8]>>(p: &IxPred, ix: &IxView<'_, '_, D>) -> Tri {
     use IxPred::*;
     let acc_contains = |target: &Pubkey, want: &dyn Fn(usize) -> bool| -> Tri {
         let mut unresolved = false;
@@ -200,7 +199,7 @@ pub fn eval_ix<D: TransactionData>(p: &IxPred, ix: &IxView<'_, '_, D>) -> Tri {
 // ---- rule -> match ----
 
 /// Does this rule match the transaction (after applying its `on_unknown` policy)?
-pub fn eval_rule<D: TransactionData>(rule: &Rule, tx: &ViewFacts<D>) -> bool {
+pub fn eval_rule<D: AsRef<[u8]>>(rule: &Rule, tx: &ViewFacts<D>) -> bool {
     matches!(resolve(eval_pred(&rule.predicate, tx), rule.on_unknown), Some(true))
 }
 
